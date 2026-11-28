@@ -1,0 +1,132 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Staff/admin = users/{uid}.role is 'staff' or 'admin'.
+    // Set the role by hand in the Firebase Console (clients can never write
+    // it - see the users create rule below).
+    function isStaff() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+             .data.get('role', 'user') in ['staff', 'admin'];
+    }
+
+    // ---------- user profiles ----------
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isStaff();
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(
+             ['uid', 'fullName', 'username', 'birthday', 'gender',
+              'email', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 80
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[A-Za-z0-9_.]{3,20}$')
+        && request.resource.data.birthday is timestamp
+        && request.resource.data.gender in
+             ['Male', 'Female', 'Other', 'Prefer not to say']
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        // the username must be reserved for this same user in the same write
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == uid;
+
+      // Profile editing is not implemented in the app yet.
+      allow update, delete: if false;
+    }
+
+    // Username reservations: guarantees unique usernames without exposing
+    // emails. Document id = lowercase username.
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_.]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // ---------- reports (existing collection) ----------
+    match /defect_reports/{reportId} {
+      allow read: if signedIn()
+        && (resource.data.reportedBy == request.auth.uid || isStaff());
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['title', 'category', 'description', 'location', 'urgency',
+              'status', 'reportedBy', 'createdAt'])
+        && request.resource.data.reportedBy == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.createdAt == request.time;
+
+      // Owners may edit their report's details but NOT its status.
+      // Staff may change the status (and details) but never the owner/date.
+      allow update: if signedIn() && (
+        (resource.data.reportedBy == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['status', 'reportedBy', 'createdAt']))
+        ||
+        (isStaff()
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['reportedBy', 'createdAt']))
+      );
+
+      allow delete: if signedIn()
+        && (resource.data.reportedBy == request.auth.uid || isStaff());
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{notificationId} {
+      // Users can only read their own notifications.
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+
+      // The app may only create the user's own "report submitted" notice,
+      // written in the same batch as the report (deterministic id = no dupes).
+      // Status-change notifications come from the Cloud Function (Admin SDK).
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['userId', 'reportId', 'title', 'message', 'type',
+              'isRead', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.type == 'report_submitted'
+        && request.resource.data.isRead == false
+        && request.resource.data.createdAt == request.time
+        && notificationId == request.resource.data.reportId + '_submitted'
+        && getAfter(/databases/$(database)/documents/defect_reports/$(request.resource.data.reportId)).data.reportedBy == request.auth.uid;
+
+      // Users may only flip isRead on their own notifications.
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['isRead']);
+
+      allow delete: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

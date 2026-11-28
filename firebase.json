@@ -1,0 +1,40 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "facilitrack-cct",
+          "appId": "1:623322833069:android:57bb48491d92acfd662624",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "facilitrack-cct",
+          "configurations": {
+            "android": "1:623322833069:android:57bb48491d92acfd662624",
+            "ios": "1:623322833069:ios:287522f196308208662624",
+            "macos": "1:623322833069:ios:287522f196308208662624",
+            "web": "1:623322833069:web:9e3fc6d79b0e6d7b662624",
+            "windows": "1:623322833069:web:539927f9324f3881662624"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    }
+  ]
+}

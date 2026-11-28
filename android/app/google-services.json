@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "623322833069",
+    "project_id": "facilitrack-cct",
+    "storage_bucket": "facilitrack-cct.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:623322833069:android:57bb48491d92acfd662624",
+        "android_client_info": {
+          "package_name": "com.facilitrack.facilitrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSoWzFOiviFurZfw-3t14J18rLDOTwYwg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

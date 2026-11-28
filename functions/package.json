@@ -1,0 +1,13 @@
+{
+  "name": "facilitrack-functions",
+  "description": "Creates in-app notifications when a report's status changes",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
